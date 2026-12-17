@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ar" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Terminal</title>
+<style>
+:root{--g:#00ff41;--gd:#00b82e;--r:#ff2b2b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:var(--g);font-family:"Courier New",ui-monospace,monospace;overflow:hidden}
+</style>
+</head>
+<body>
+<canvas id="rain" style="position:fixed;inset:0;width:100%;height:100%;opacity:.28"></canvas>
+<style>
+#scr{position:fixed;inset:0;padding:14px 14px 60px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;font-size:14px;line-height:1.35;text-shadow:0 0 6px rgba(0,255,65,.7)}
+#log{white-space:pre-wrap;word-break:break-all}
+.dim{color:var(--gd)}.red{color:var(--r);text-shadow:0 0 8px rgba(255,43,43,.8)}
+.cur{display:inline-block;width:8px;height:15px;background:var(--g);vertical-align:-2px;animation:b 1s steps(1) infinite}
+@keyframes b{50%{opacity:0}}
+#scr::after{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px)}
+#hud{position:fixed;top:8px;right:12px;font-size:12px;text-align:right;color:var(--gd);z-index:2}
+</style>
+<div id="hud">UPLINK: <span id="ip">--</span><br>STATUS: <span id="st">CONNECTING</span></div>
+<div id="scr"><div id="log"></div><div><span id="prompt">root@kali:~# </span><span class="cur"></span></div></div>
+
+<style>
+#big{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(0,0,0,.88);z-index:5;padding:20px}
+#big h1{font-size:clamp(30px,9vw,80px);margin:0;letter-spacing:3px}
+#big.show{display:flex}
+#big.red h1{color:var(--r);text-shadow:0 0 18px var(--r);animation:sh .15s infinite}
+@keyframes sh{0%{transform:translate(0)}25%{transform:translate(-4px,2px)}50%{transform:translate(3px,-3px)}75%{transform:translate(-2px,-2px)}}
+#joke{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#000;z-index:9;padding:24px;font-family:system-ui,sans-serif;direction:rtl}
+#joke.show{display:flex}
+#joke h2{font-size:clamp(28px,8vw,56px);margin:0 0 12px;color:var(--g)}
+#joke p{font-size:clamp(16px,4.5vw,24px);margin:6px 0;color:#cfcfcf}
+#joke button{margin-top:22px;background:transparent;border:1px solid var(--g);color:var(--g);padding:10px 22px;font-size:16px;border-radius:8px;cursor:pointer}
+</style>
+<div id="big"><h1 id="bigt"></h1></div>
+<div id="joke"><h2>😂 ده مقلب يا باشا!</h2><p>مفيش حد اتهكر ولا حاجة اتسحبت</p><p>الموقع كله تمثيل في تمثيل، اهدى واضحك 😎</p><button id="again">شغّل المقلب تاني</button></div>
+
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)},log=$('log'),scr=$('scr');
+var rnd=function(n){return Math.floor(Math.random()*n)};
+var ip=[rnd(223)+1,rnd(255),rnd(255),rnd(255)].join('.');$('ip').textContent=ip;
+var timers=[],dead=false;
+function later(f,ms){var t=setTimeout(f,ms);timers.push(t);return t}
+function clear(){timers.forEach(clearTimeout);timers=[];log.innerHTML='';}
+
+/* matrix rain */
+var cv=$('rain'),cx=cv.getContext('2d'),cols,drops,fs=16;
+function size(){cv.width=innerWidth;cv.height=innerHeight;cols=Math.ceil(cv.width/fs);drops=[];for(var i=0;i<cols;i++)drops[i]=rnd(cv.height/fs)}
+size();addEventListener('resize',size);
+var chars='01アイウエオカキクケコサシスセソタチツテトナニヌネノﾊﾋﾌﾍﾎ{}[]<>/\\=+*#$%&'.split('');
+setInterval(function(){
+ cx.fillStyle='rgba(0,0,0,.08)';cx.fillRect(0,0,cv.width,cv.height);
+ cx.fillStyle='#00ff41';cx.font=fs+'px monospace';
+ for(var i=0;i<cols;i++){cx.fillText(chars[rnd(chars.length)],i*fs,drops[i]*fs);
+  if(drops[i]*fs>cv.height&&Math.random()>.975)drops[i]=0;drops[i]++}
+},45);
+
+/* helpers */
+function hex(n){var s='';for(var i=0;i<n;i++)s+=rnd(16).toString(16);return s}
+function line(t,cls){var d=document.createElement('div');if(cls)d.className=cls;d.textContent=t;log.appendChild(d);
+ while(log.children.length>60)log.removeChild(log.firstChild);return d}
+function bar(label,ms,done){var d=line('');var p=0,steps=24,i=0;
+ (function s(){p=Math.min(100,p+rnd(9)+2);var f=Math.round(p/100*steps);
+  d.textContent=label+' ['+'█'.repeat(f)+'░'.repeat(steps-f)+'] '+p+'%';
+  if(p<100)later(s,ms/25+rnd(40));else if(done)later(done,250)})()}
+function typeCmd(cmd,cb){var d=line('root@kali:~# ');var i=0;
+ (function s(){if(i<cmd.length){d.textContent+=cmd[i++];later(s,25+rnd(45))}else later(cb,300)})()}
+function flood(n,mk,cb){var i=0;(function s(){if(i++<n){line(mk());later(s,20+rnd(35))}else if(cb)later(cb,200)})()}
+var junk=[
+ function(){return '0x'+hex(8)+'  '+hex(8)+' '+hex(8)+' '+hex(8)+'  '+hex(4)+' '+hex(4)},
+ function(){return '[OK] injecting payload -> pid '+rnd(65000)+' @ 0x'+hex(6)},
+ function(){return 'GET /admin/'+hex(6)+' 200 '+rnd(9000)+'b  sha256:'+hex(24)},
+ function(){return 'decrypt('+hex(16)+') ... key found: '+hex(12)}
+];
+function junkLine(){return junk[rnd(junk.length)]()}
+
+function big(t,red,ms,cb){var b=$('big');$('bigt').textContent=t;b.className=red?'red show':'show';
+ later(function(){b.className='';if(cb)cb()},ms)}
+
+function setSt(t){$('st').textContent=t}
+
+var gen=0;
+function run(){
+ gen++;var my=gen;clear();setSt('CONNECTING');$('joke').className='';$('big').className='';
+ var steps=[
+  function(n){line('Initializing HackOS v4.2.0 ...','dim');later(n,700)},
+  function(n){line('Loading modules: nmap sqlmap metasploit hydra john ...','dim');later(n,700)},
+  function(n){typeCmd('nmap -sS -A -T4 '+ip,n)},
+  function(n){flood(8,function(){var p=[21,22,80,443,3306,8080,5900][rnd(7)];return 'Discovered open port '+p+'/tcp on '+ip},n)},
+  function(n){typeCmd('./exploit --target '+ip+' --bypass-firewall',n)},
+  function(n){bar('Bypassing firewall',1600,n)},
+  function(n){line('[+] Firewall disabled','dim');setSt('INSIDE');later(n,300)},
+  function(n){typeCmd('ssh root@'+ip+' -p 22',n)},
+  function(n){line('Password: ********');later(n,300)},
+  function(n){bar('Cracking password',2200,n)},
+  function(n){line('[+] Password cracked','dim');big('ACCESS GRANTED',false,1400,n)},
+  function(n){typeCmd('cat /etc/shadow | decrypt --all',n)},
+  function(n){flood(26,junkLine,n)},
+  function(n){bar('Downloading photos',2000,n)},
+  function(n){bar('Reading messages',1800,n)},
+  function(n){bar('Copying contacts',1600,n)},
+  function(n){setSt('COMPROMISED');flood(30,junkLine,n)},
+  function(n){big('SYSTEM HACKED',true,2600,n)},
+  function(n){line('[!] Uploading everything to the dark web ...','red');bar('Uploading',2200,n)},
+  function(n){later(function(){$('joke').className='show';setSt('JUST A JOKE')},500)}
+ ];
+ var i=0;
+ function next(){if(my!==gen)return;if(i<steps.length)steps[i++](next)}
+ next();
+}
+$('again').onclick=run;
+run();
+})();
+</script>
+</body>
+</html>
